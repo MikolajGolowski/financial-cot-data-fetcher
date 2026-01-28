@@ -34,6 +34,9 @@ def fetch_financial_cot_data(start_year=2010, end_year=None):
                     with z.open(file_name) as f:
                         # CFTC text files are usually comma separated
                         df = pd.read_csv(f, low_memory=False)
+                        # Strip whitespace from columns immediately to ensure alignment during concat
+                        df.columns = df.columns.str.strip()
+                        print(f"Year {year}: Loaded {len(df)} rows. Cols: {df.shape[1]}")
                         all_data.append(df)
             else:
                 print(f"Failed to download {year}: Status {response.status_code}")
@@ -57,6 +60,9 @@ def fetch_financial_cot_data(start_year=2010, end_year=None):
         return
     market_col = market_col[0]
 
+    # Normalize Market Names to fix duplicates (e.g. trailing spaces)
+    full_df[market_col] = full_df[market_col].astype(str).str.strip()
+
     # Identify Date column. usually "Report_Date_as_MM_DD_YYYY"
     date_col = [c for c in full_df.columns if "Date" in c and "Report" in c]
     if not date_col:
@@ -72,6 +78,13 @@ def fetch_financial_cot_data(start_year=2010, end_year=None):
 
     # Group by Market Name
     grouped = full_df.groupby(market_col)
+    
+    print("\n--- DEBUG: Market Names matching 'EURO' ---")
+    unique_mkts = full_df[market_col].astype(str).unique()
+    for m in unique_mkts:
+        if "EURO" in m.upper():
+            print(f"'{m}'")
+    print("-------------------------------------------\n")
 
     output_structure = {}
 
